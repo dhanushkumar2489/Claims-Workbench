@@ -87,3 +87,64 @@ Accept: application/json
 ### Dashboard: claims needing attention, with reasons
 GET {{host}}/api/dashboard/attention
 Accept: application/json
+
+### Documents: list for a claim
+GET {{host}}/api/claims/3/documents
+Accept: application/json
+
+### Documents: upload (multipart, field "file") -> 201
+POST {{host}}/api/claims/3/documents
+Content-Type: multipart/form-data; boundary=CWBoundary
+
+--CWBoundary
+Content-Disposition: form-data; name="file"; filename="damage-notes.txt"
+Content-Type: text/plain
+
+Photos taken at Patrick St, Cork. Driver door dented, wing mirror broken.
+--CWBoundary--
+
+### Documents: disallowed type -> 400
+POST {{host}}/api/claims/3/documents
+Content-Type: multipart/form-data; boundary=CWBoundary
+
+--CWBoundary
+Content-Disposition: form-data; name="file"; filename="script.exe"
+Content-Type: application/octet-stream
+
+not really an exe
+--CWBoundary--
+
+### Documents: download (use an id returned by the upload)
+GET {{host}}/api/claims/3/documents/1
+
+### Communications: list for a claim
+GET {{host}}/api/claims/5/communications
+Accept: application/json
+
+### Communications: message to the claimant -> 201
+POST {{host}}/api/claims/3/communications
+Content-Type: application/json
+
+{ "recipientType": "Claimant", "subject": "Reminder: documents for CLM-2026-0003", "body": "We still need photos of the damage and the other driver's details." }
+
+### Communications: message to a partner repairer in the claim's market -> 201 (CLM-2026-0005 is Germany)
+POST {{host}}/api/claims/5/communications
+Content-Type: application/json
+
+{ "recipientType": "Repairer", "repairerName": "Rheinland Karosserie GmbH", "subject": "Parts ETA for CLM-2026-0005", "body": "Can you confirm when the parts will arrive?" }
+
+### Communications: repairer from another market -> 400
+POST {{host}}/api/claims/5/communications
+Content-Type: application/json
+
+{ "recipientType": "Repairer", "repairerName": "Talleres Iberia", "subject": "Test", "body": "Wrong market." }
+
+### Communications: log an inbound message from the claimant -> 201
+POST {{host}}/api/claims/10/communications
+Content-Type: application/json
+
+{ "direction": "Inbound", "recipientType": "Claimant", "subject": "Airline report", "body": "I have requested the PIR from the airline." }
+
+### Partner repairers: all, or for one market
+GET {{host}}/api/claims/repairers?market=Germany
+Accept: application/json

@@ -260,3 +260,52 @@ The AI recommended combining the startup option with the setup script. **The dev
 - Needs attention, unchanged: CLM-0003 (awaiting documents 12 days), CLM-0010 (awaiting documents 8 days), CLM-0009 (not picked up for 3 days), CLM-0008 (high value, 42,000 EUR). CLM-0002 (GBP 18,000 = EUR 21,060) stays below the threshold.
 
 **Verification:** `dotnet build` passed with 0 warnings and 0 errors after the changes. The endpoints have not been called yet.
+
+The developer reviewed and accepted both changes, then committed the step.
+
+---
+
+## Step 7: Documents and communications
+
+**Prompt:** Add document upload, list and download with size and type limits, and communications with the claimant and a fixed list of partner repairers.
+
+**Developer's direction:** Documents and communications are claim sub-resources, so they go in `ClaimsController` under `api/claims/{id}/...`, not in a separate controller. Files are stored locally in `uploads/` under GUID names. The "Days in status" figure agreed in step 6 must stay correct, so these features must not touch the claim row.
+
+**What the AI did:**
+| Endpoint | Behaviour |
+|---|---|
+| `GET /api/claims/{id}/documents` | Metadata, newest first. The stored GUID name is never exposed |
+| `POST /api/claims/{id}/documents` | `multipart/form-data`, field `file`. 201 with the new document, 400 for no file, too large or a disallowed type, 404 if the claim doesn't exist |
+| `GET /api/claims/{id}/documents/{documentId}` | Streams the file with its original name. 404 if the row or the file is missing |
+| `GET /api/claims/{id}/communications` | Messages, newest first |
+| `POST /api/claims/{id}/communications` | `{ direction, recipientType, repairerName?, subject, body }`. 201 |
+| `GET /api/claims/repairers?market=` | The fixed partner-repairer list, one per market |
+
+- `Services/DocumentService.cs` and `Services/DocumentOptions.cs`, with a `Documents` section in `appsettings.json`: 10 MB limit, and allowed types `.pdf .jpg .jpeg .png .doc .docx .txt`.
+- `Services/CommunicationService.cs`, `Services/PartnerRepairers.cs`.
+- `Data/Dtos/DocumentDtos.cs`, `Data/Dtos/CommunicationDtos.cs`.
+- Each upload and message also writes a timeline event (`DocumentUploaded` or `CommunicationLogged`) in the **same SaveChanges** as its own row.
+- `.http` samples: an upload (including a rejected `.exe`), a download, claimant and repairer messages, a wrong-market repairer, and an inbound message.
+
+**How failures are handled:**
+| Risk | Handling |
+|---|---|
+| Path traversal or a malicious file name | The file is stored as `{guid}{ext}`. `Path.GetFileName` strips any folder in the client's name, and the original name is kept only as metadata |
+| A spoofed content type | The content type is derived from the extension on the server, not taken from the client |
+| The DB save fails after the file is written | The file is deleted again, then the error is re-thrown. No orphaned files and no rows pointing at nothing |
+| The row exists but the file is missing | 404 with a clear message, and logged as an error for ops |
+| Messages to arbitrary recipients | The server sets the recipient. For Claimant it uses the claim's own claimant. For Repairer the name must be a partner in **the claim's market** |
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| Uploads and messages **don't** change `Claims.UpdatedAt` or `Version` | Attaching a photo shouldn't cause a 409 for someone editing the status, and step 6's `DaysInStatus` (based on `UpdatedAt`) stays correct |
+| Communications are **logged, not sent** | There's no mail server in scope. A real system would queue outbound messages and send them in the background, so the user's request never waits. Goes in README "Known gaps" |
+| `Inbound` direction supported | Adjusters also need to record what they received, such as a claimant's reply |
+| Partner repairers as a static list in code | The plan says "fixed list". It's small and rarely changes, and a table with an admin screen is listed as a gap |
+| Repairer must match the claim's market | A Spanish repairer can't be sent a German claim |
+| Extension whitelist, with no content sniffing or virus scanning | Simple and effective for the scope. Malware scanning is a known gap, best done asynchronously behind a queue |
+
+**Verification:** `dotnet build` passed with 0 warnings and 0 errors. The endpoints have not been called yet.
+
+**Developer review:** Reviewed and accepted by the developer. That includes keeping the claim's `UpdatedAt` and `Version` untouched by documents and messages, logging messages instead of sending them, the extra Inbound direction, and leaving malware scanning as a known gap.

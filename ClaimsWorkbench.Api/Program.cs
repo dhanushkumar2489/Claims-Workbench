@@ -13,6 +13,9 @@ builder.Services.AddControllers()
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<ClaimService>();
 builder.Services.AddScoped<ExposureService>();
+builder.Services.AddScoped<DocumentService>();
+builder.Services.AddScoped<CommunicationService>();
+builder.Services.Configure<DocumentOptions>(builder.Configuration.GetSection(DocumentOptions.Section));
 builder.Services.AddSingleton<CurrencyConverter>();
 builder.Services.Configure<CurrencyOptions>(builder.Configuration.GetSection(CurrencyOptions.Section));
 builder.Services.Configure<DashboardOptions>(builder.Configuration.GetSection(DashboardOptions.Section));
