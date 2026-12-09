@@ -1,10 +1,16 @@
+using System.Text.Json.Serialization;
 using ClaimsWorkbench.Api.Data;
+using ClaimsWorkbench.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Services ---------------------------------------------------------------
-builder.Services.AddControllers();
+// Enums go over the wire as names ("UnderReview"), not numbers, matching the DB and the Angular models.
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddScoped<ClaimService>();
 
 var connectionString = builder.Configuration.GetConnectionString("ClaimsWorkbench")
     ?? throw new InvalidOperationException("Connection string 'ClaimsWorkbench' is missing from appsettings.json.");

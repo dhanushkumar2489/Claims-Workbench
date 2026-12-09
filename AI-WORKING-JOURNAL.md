@@ -125,4 +125,41 @@ The AI recommended combining the startup option with the setup script. **The dev
 
 **Verification:** `dotnet build` passed with 0 warnings and 0 errors. The API started and logged the "run setup-db.cmd" warning as expected, because the database doesn't exist yet.
 
-**Developer review:** _(pending)_
+**Developer review:** Reviewed and accepted by the developer with no changes, then committed.
+
+---
+
+## Step 4: Claims API (list and detail)
+
+**Prompt:** Build the read endpoints for the Claims list and Claim detail screens.
+
+**Developer's direction:** All claim endpoints live in one `ClaimsController` under the common route prefix `api/claims`. The controller handles HTTP only and the rules live in a service. DTOs go under `Data/Dtos`.
+
+**What the AI did:**
+| Endpoint | Behaviour |
+|---|---|
+| `GET /api/claims` | Search (`search` matches part of the claim number, policy number or claimant name), filters (`status`, `type`, `market`), sorting (`sortBy` = claimNumber, reportedAt, status, claimant, market or estimatedAmount; `sortDir` = asc or desc) and server-side paging (`page`, `pageSize`, capped at 100). Returns `{ items, page, pageSize, totalCount, totalPages }` |
+| `GET /api/claims/{id}` | Claim with claimant, policy, liability and the timeline (events, newest first). 404 if not found |
+| `GET /api/claims/markets` | Distinct markets for the filter dropdown |
+
+- `Data/Dtos/ClaimDtos.cs`: the request query object, a generic `PagedResult<T>`, list-row DTOs and detail DTOs as records.
+- `Services/ClaimService.cs`: `AsNoTracking` queries that project straight into DTOs, so only the needed columns are read and there are no lazy-loading or N+1 queries.
+- `Program.cs`: registers `ClaimService` and a `JsonStringEnumConverter`, so enums go over the wire as names (`"UnderReview"`).
+- `ClaimsWorkbench.Api.http`: sample requests, including the 400 and 404 cases.
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| Separate DTOs, never entities in responses | Stable JSON contract, and no navigation-property cycles |
+| A whitelist of sort columns, with unknown values falling back to the default | Clients can't sort on arbitrary columns, and a bad value doesn't break the screen |
+| `Id` as the final tie-breaker in every sort | Paging is stable, and rows don't jump between pages |
+| `pageSize` clamped to 1–100, `page` minimum 1 | Protects the API from huge or invalid page requests |
+| Invalid enum values (for example `status=NotAStatus`) rejected by model binding with a 400 ProblemDetails | `[ApiController]` provides this with no extra code |
+| Timeline included in the detail response, while documents and communications get their own endpoints in step 7 | The timeline is small and always shown. The other tabs load on demand |
+| `GET /api/claims/markets` added (not in the original plan) | The list's market dropdown needs the values, and hard-coding them in Angular would drift from the data |
+
+**Known limitation:** sorting by `status` is alphabetical, because statuses are stored as strings, not in workflow order. This is acceptable for a list view.
+
+**Verification:** `dotnet build` passed with 0 warnings and 0 errors. The endpoints have not been called yet. The `.http` file is ready for that once the database is set up.
+
+**Developer review:** Reviewed and accepted by the developer, including the extra `GET /api/claims/markets` endpoint and the alphabetical status sort.

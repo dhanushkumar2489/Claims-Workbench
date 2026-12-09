@@ -1,3 +1,29 @@
-@ClaimsWorkbench.Api_HostAddress = http://localhost:5005
+@host = http://localhost:5005
 
-# Sample requests are added as endpoints are built.
+### Claims list: default (newest first, page 1, 10 per page)
+GET {{host}}/api/claims
+Accept: application/json
+
+### Claims list: search + filters + sort + paging
+GET {{host}}/api/claims?search=CLM-2026&status=UnderReview&sortBy=estimatedAmount&sortDir=desc&page=1&pageSize=5
+Accept: application/json
+
+### Claims list: by market and type
+GET {{host}}/api/claims?market=Germany&type=Motor
+Accept: application/json
+
+### Claims list: invalid status -> 400 ProblemDetails
+GET {{host}}/api/claims?status=NotAStatus
+Accept: application/json
+
+### Claim detail
+GET {{host}}/api/claims/1
+Accept: application/json
+
+### Claim detail: missing -> 404
+GET {{host}}/api/claims/9999
+Accept: application/json
+
+### Markets for the filter dropdown
+GET {{host}}/api/claims/markets
+Accept: application/json
