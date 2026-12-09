@@ -41,6 +41,8 @@ export interface PagedResult<T> {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+  /** Claims per status for the current filters, ignoring the status filter. Used by the claims-list chips. */
+  statusCounts?: { status: ClaimStatus; count: number }[];
 }
 
 export interface ClaimListItem {

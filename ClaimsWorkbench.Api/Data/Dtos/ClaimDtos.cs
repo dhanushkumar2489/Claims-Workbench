@@ -25,6 +25,12 @@ public class ClaimQuery
 public record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
     public int TotalPages => PageSize == 0 ? 0 : (int)Math.Ceiling(TotalCount / (double)PageSize);
+
+    /// <summary>
+    /// Claims per status for the current search, type and market filters, ignoring the status filter itself.
+    /// The list's status chips use these counts. Only set by the claims search.
+    /// </summary>
+    public IReadOnlyList<StatusCountDto>? StatusCounts { get; init; }
 }
 
 /// <summary>One row in the claims list.</summary>

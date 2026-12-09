@@ -5,7 +5,6 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { ClaimsApiService } from '../../core/api/claims-api.service';
-import { DashboardApiService } from '../../core/api/dashboard-api.service';
 import { ApiError } from '../../core/models/api-error';
 import { CLAIM_STATUSES, CLAIM_TYPES, ClaimListItem, ClaimQuery, ClaimStatus, PagedResult } from '../../core/models/claim.models';
 import { statusLabel } from '../../core/status-display';
@@ -26,7 +25,6 @@ type SortKey = NonNullable<ClaimQuery['sortBy']>;
 })
 export class ClaimsListPage implements OnInit {
   private readonly api = inject(ClaimsApiService);
-  private readonly dashboardApi = inject(DashboardApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly search$ = new Subject<string>();
@@ -47,11 +45,6 @@ export class ClaimsListPage implements OnInit {
 
   ngOnInit(): void {
     this.api.getMarkets().subscribe({ next: m => this.markets.set(m), error: () => {} });
-    // The chip counts reuse the dashboard summary's per-status counts, so no extra endpoint is needed.
-    this.dashboardApi.getSummary().subscribe({
-      next: s => this.statusCounts.set(Object.fromEntries(s.byStatus.map(x => [x.status, x.count]))),
-      error: () => {}
-    });
 
     // Debounced search: one request after the user stops typing for 300 ms.
     this.search$.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
@@ -87,7 +80,12 @@ export class ClaimsListPage implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     this.api.search(this.query()).subscribe({
-      next: r => { this.result.set(r); this.loading.set(false); },
+      next: r => {
+        this.result.set(r);
+        // The chip counts come with the list response, so they always match the current filters.
+        this.statusCounts.set(Object.fromEntries((r.statusCounts ?? []).map(x => [x.status, x.count])));
+        this.loading.set(false);
+      },
       error: (e: ApiError) => { this.error.set(e); this.loading.set(false); }
     });
   }

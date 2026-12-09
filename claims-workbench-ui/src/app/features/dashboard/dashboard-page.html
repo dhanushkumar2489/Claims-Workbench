@@ -47,14 +47,14 @@
         } @else {
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-              <thead class="table-light"><tr><th>Claim</th><th>Status</th><th>Why</th><th class="text-end">Days</th></tr></thead>
+              <thead class="table-light"><tr><th>Claim</th><th>Status</th><th>Reason for attention</th><th class="text-center" title="Days since the claim last changed status">Pending from</th></tr></thead>
               <tbody>
                 @for (a of attention(); track a.id) {
                   <tr>
                     <td><a [routerLink]="['/claims', a.id]">{{ a.claimNumber }}</a><div class="small text-muted">{{ a.claimantName }} · {{ a.market }}</div></td>
                     <td><app-status-badge [status]="a.status" /></td>
                     <td class="small">@for (r of a.reasons; track r) { <div>{{ r }}</div> }</td>
-                    <td class="text-end">{{ a.daysInStatus }}</td>
+                    <td class="text-center text-nowrap">{{ a.daysInStatus }} {{ a.daysInStatus === 1 ? 'day' : 'days' }}</td>
                   </tr>
                 }
               </tbody>
@@ -70,13 +70,13 @@
         <div class="card-header bg-white fw-semibold">Exposure by market <span class="small text-muted fw-normal">(open claims)</span></div>
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
-            <thead class="table-light"><tr><th>Market</th><th class="text-end">Open</th><th class="text-end">Outstanding</th></tr></thead>
+            <thead class="table-light"><tr><th>Market</th><th class="text-center">Open claims</th><th class="text-center">Outstanding</th></tr></thead>
             <tbody>
               @for (m of exposure(); track m.market) {
                 <tr>
                   <td>{{ m.market }}</td>
-                  <td class="text-end">{{ m.openClaims | number }}</td>
-                  <td class="text-end">
+                  <td class="text-center">{{ m.openClaims | number }}</td>
+                  <td class="text-center">
                     {{ m.outstanding | currency: m.currency : 'symbol' : '1.0-0' }}
                     @if (m.currency !== m.outstandingReporting.currency) {
                       <div class="small text-muted">{{ m.outstandingReporting.amount | currency: m.outstandingReporting.currency : 'symbol' : '1.0-0' }}</div>

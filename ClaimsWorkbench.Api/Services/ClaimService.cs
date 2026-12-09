@@ -25,6 +25,15 @@ public class ClaimService(ClaimsDbContext db, CurrentUser currentUser)
                 c.Policy.Claimant.FullName.Contains(term));
         }
 
+        // Chip counts: every filter except status, so each chip shows what it would return if selected.
+        var countsByStatus = await claims
+            .GroupBy(c => c.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, ct);
+        var statusCounts = Enum.GetValues<ClaimStatus>()
+            .Select(st => new StatusCountDto(st, countsByStatus.GetValueOrDefault(st)))
+            .ToList();
+
         if (q.Status is { } status) claims = claims.Where(c => c.Status == status);
         if (q.Type is { } type) claims = claims.Where(c => c.ClaimType == type);
         if (!string.IsNullOrWhiteSpace(q.Market)) claims = claims.Where(c => c.Policy.Market == q.Market);
@@ -50,7 +59,7 @@ public class ClaimService(ClaimsDbContext db, CurrentUser currentUser)
                 c.UpdatedAt))
             .ToListAsync(ct);
 
-        return new PagedResult<ClaimListItemDto>(items, page, pageSize, total);
+        return new PagedResult<ClaimListItemDto>(items, page, pageSize, total) { StatusCounts = statusCounts };
     }
 
     public async Task<ClaimDetailDto?> GetByIdAsync(int id, CancellationToken ct)

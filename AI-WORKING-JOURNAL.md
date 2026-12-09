@@ -12,7 +12,7 @@ Each entry records the prompt or intent, what the AI suggested, what the develop
 
 **Prompt:** Produce an implementation plan for the Claims Workbench from the requirement.
 
-**AI suggested:** Angular + ASP.NET Core modular monolith, SQL Server with EF Core migrations and auto-seed on startup, xUnit tests, Swagger, and the dribbble-style UI from the design mockups. It also suggested separate small controllers for dashboard, documents and communications.
+**AI suggested:** Angular + ASP.NET Core modular monolith, SQL Server with EF Core migrations and auto-seed on startup, xUnit tests, Swagger, and a richer dashboard-style UI. It also suggested separate small controllers for dashboard, documents and communications.
 
 **Developer decisions (overrides):**
 | Decision | AI's original suggestion | Developer's reason |
@@ -24,7 +24,7 @@ Each entry records the prompt or intent, what the AI suggested, what the develop
 | No Swagger | Swashbuckle | Developer had hit `TypeLoadException: Method 'GetSwagger' ... does not have an implementation` with Swashbuckle 9.x on a newer .NET before, and did not need Swagger |
 | Two controllers grouped by screen, with a shared route prefix (`api/dashboard`, `api/claims`) | Several small controllers, previously one `MiscControllers` file | Fewer, cohesive controllers. Documents and communications are claim sub-resources, so they go under `api/claims/{id}/...` |
 | Entities, DTOs and DbContext in one `Data/` folder | Separate top-level `Entities/`, `Dtos/`, `Data/` folders | Simpler project layout |
-| A simpler hand-built Bootstrap UI | Dribbble-style mockups | Keep focus on function, not visuals |
+| A simpler hand-built Bootstrap UI | A richer dashboard-style UI | Keep focus on function, not visuals |
 | Step-by-step delivery, with a review after each step | Build steps 1–8 in one go | Developer wanted to review each step |
 | No git actions by the AI. The developer commits after each step | AI does git init and commits | Developer controls the commit history |
 
@@ -429,4 +429,71 @@ The developer reviewed and accepted both changes, then committed the step.
 
 **Verification:** `dotnet build` and `ng build` passed, with no errors and no warnings. The screens have not been tried in a browser yet, because that needs the API running against the seeded database.
 
-**Developer review:** _(pending)_
+**Developer review:** Accepted after the Bootstrap trim, then committed.
+
+---
+
+## Step 11: README and journal
+
+**Prompt:** Finish the README (setup, API contract, design decisions, known gaps) and the journal.
+
+**Developer's direction:** Setup must stay the one-command `setup-db.cmd` from step 2. Missing tests are listed honestly as a known gap, with a note on what to test first.
+
+**What the AI did:**
+- `README.md`: overview, prerequisites, first-time DB setup, run steps, a configuration table, the full API contract (both controllers, plus the error statuses with their `code` values), key design decisions, sync vs async, and known gaps with next steps.
+- This journal: review outcomes recorded for every step, plus the reflection below.
+
+**Developer review:** Reviewed, then verified end to end by the developer (see "Developer testing and fixes" below).
+
+---
+
+## Developer testing and fixes (end-to-end run)
+
+The developer ran the application against the seeded database and verified it. The issues found and the changes requested were:
+
+| # | Found or requested by the developer | Cause or decision | Fix |
+|---|---|---|---|
+| 1 | `setup-db.cmd` failed with *"Named Pipes Provider: Could not open a connection to SQL Server [121]"* | The local LocalDB instance reported "Running" but was hung. The scripts were not at fault | The AI suggested a force restart (`sqllocaldb stop MSSQLLocalDB -k`, then `start`), with a separate new instance as the fallback. The restart worked, and all three scripts ran. Added to the README as a troubleshooting note |
+| 2 | **Status chips on the claims list always showed 0**, even though claims were listed | The chips took their counts from a second request (`/api/dashboard/summary`), and the code silently ignored that request's errors. One hidden failure left every chip at 0 | `GET /api/claims` now returns its own `statusCounts`, so the chips load with the table that already works. The counts now also follow the search, type and market filters. The separate request was removed |
+| 3 | "Needs attention" headings **"Why" and "Days" weren't meaningful** | Developer request | Renamed to **"Reason for attention"** and **"Pending from"**. Values show units ("12 days"), with a tooltip "Days since the claim last changed status". The column is centred. The AI had first proposed "Days in status" and then "Pending for", and the developer chose the final wording |
+| 4 | Exposure-by-market table alignment | Developer request | Open claims and Outstanding centred, Market kept left-aligned. "Open" renamed to "Open claims" |
+
+**Lesson recorded:** swallowing errors on a secondary request hid a real failure (fix 2). Screens now either surface API errors or don't depend on a second request for the same data.
+
+After these fixes, the developer verified the application end to end.
+
+---
+
+## Reflection
+
+**How the work was split.** The developer guided and designed the architecture at every step. They:
+- chose the stack and the delivery process: step by step, with a review and their own commit after each step,
+- moved the schema from EF migrations to hand-written SQL scripts, and reviewer setup to a single setup script,
+- removed Swagger,
+- consolidated the controllers by screen, with shared route prefixes,
+- put entities, DTOs and the DbContext under one `Data/` folder,
+- flattened the repo layout,
+- extended the required-comment rule to AwaitingDocuments,
+- asked for currency conversion,
+- questioned whether "days waiting" was redundant,
+- suggested the UI style changes,
+- rejected a bundle-budget workaround in favour of really reducing the CSS,
+- and tested the app end to end, finding the zero-count chips bug and refining the dashboard wording and layout.
+
+The AI proposed implementation options, wrote the code within that direction, and explained trade-offs when asked.
+
+**Where the AI was useful:**
+- scaffolding and boilerplate (entities, DTOs, typed Angular models and services),
+- keeping the SQL constraints, C# enums and TypeScript unions consistent,
+- laying out alternatives for decisions such as the DB setup options,
+- catching version-mismatch problems early (EF Core 11 on .NET 10).
+
+**Where AI suggestions were corrected or overridden:**
+- auto-migrate and seed on startup, replaced by scripts,
+- Swashbuckle, removed,
+- several small controllers, consolidated,
+- reporting per currency only, replaced by conversion,
+- raising the bundle budget, replaced by trimming Bootstrap,
+- and a self-added rule, the required comment, that had to be explained and then justified before it was kept.
+
+**Verification honesty:** every step was checked with `dotnet build` and `ng build`, and the database scripts were syntax-checked. End-to-end behaviour against the seeded database was verified by the developer, who found the issues fixed in "Developer testing and fixes" above.
