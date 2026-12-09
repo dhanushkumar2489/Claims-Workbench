@@ -98,3 +98,31 @@ Claims-Workbench/
 The AI recommended combining the startup option with the setup script. **The developer chose the setup script only**, which keeps the rule that the application never creates or changes the schema while still reducing the reviewer's work to one command.
 
 **Result:** `database/setup-db.cmd` starts LocalDB and runs `01` to `03` in order. It stops at the first error (`sqlcmd -b`), takes an optional server name for non-LocalDB instances, and checks up front that `sqlcmd` is installed. The README "First-time setup" section now points to it, and running the scripts manually in SSMS or Azure Data Studio is given as the fallback.
+
+---
+
+## Step 3: Entities and DbContext mapped to the script schema
+
+**Prompt:** Map EF Core entities and a DbContext onto the schema from `02_create_tables.sql`.
+
+**Developer's direction:** The SQL scripts own the schema, so EF Core only maps onto it: no migrations and no `EnsureCreated()`. Entities and the DbContext live under the single `Data/` folder.
+
+**What the AI did:**
+- `Data/Entities/`: `Claimant`, `Policy`, `Claim`, `ClaimEvent`, `ClaimDocument`, `Communication`, and `Enums.cs` (`ClaimStatus`, `ClaimType`, `LiabilityDecision`, `ClaimEventType`, `CommunicationDirection`, `RecipientType`). Everything shares the `ClaimsWorkbench.Api.Data` namespace.
+- `Data/ClaimsDbContext.cs`: table names, max lengths, unique indexes and delete behaviour match the script. Enums are stored by name to match the CHECK constraints, money is `DECIMAL(18,2)` and timestamps are `DATETIME2(0)`.
+- `Claim.Version` is configured as the concurrency token. EF adds `WHERE Version = @original` to every update, so a stale write throws `DbUpdateConcurrencyException`. Step 5 turns that into a 409.
+- `appsettings.json` holds the connection string to `(localdb)\MSSQLLocalDB`, database `ClaimsWorkbench`.
+- `Program.cs` registers the DbContext and runs a **read-only** startup check. If the API can't connect, it logs a warning telling the reviewer to run `database\setup-db.cmd`. It never creates anything.
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| Claimant reached through `Claim → Policy → Claimant`, not a second FK on Claims | Matches the schema and avoids storing the claimant twice |
+| `DateOnly` for incident and policy dates | The columns are `DATE` with no time part |
+| A UTC converter on every `DateTime` | SQL Server returns `DATETIME2` without a kind. Marking values as UTC gives the JSON a `Z` suffix, so Angular shows the correct local time |
+| `Restrict` on Claimant→Policy and Policy→Claim, `Cascade` on a claim's events, documents and communications | Mirrors the FKs in the script exactly |
+| No repository layer | DbContext is already the unit of work and DbSet the repository |
+
+**Verification:** `dotnet build` passed with 0 warnings and 0 errors. The API started and logged the "run setup-db.cmd" warning as expected, because the database doesn't exist yet.
+
+**Developer review:** _(pending)_
