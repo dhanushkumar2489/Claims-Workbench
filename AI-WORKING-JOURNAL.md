@@ -204,4 +204,59 @@ The AI recommended combining the startup option with the setup script. **The dev
 **Developer review:**
 - The developer asked the AI to explain the "comment required when rejecting" rule, because the AI had added it without it being in the plan. The AI explained the audit reason: a rejection is final, and the timeline should record why. **The developer accepted the rule and extended it:** moving a claim to **AwaitingDocuments** now also requires a comment, so the claimant knows which documents are needed. The change was one line in `ClaimStatusRules.CommentRequired`, plus two `.http` samples.
 - The developer accepted relying on one atomic `SaveChangesAsync` instead of an explicit transaction.
-- The rest of the step was accepted as built.
+- The rest of the step was accepted as built, then committed.
+
+---
+
+## Step 6: Dashboard and exposure
+
+**Prompt:** Build the dashboard endpoints: KPI counts, outstanding exposure by market, and claims needing attention.
+
+**Developer's direction:** All dashboard endpoints go in a single `DashboardController` under the common route prefix `api/dashboard`, with no separate small controllers. The exposure rule is outstanding = max(Estimate − Paid, 0), counting only claims that aren't Closed or Rejected.
+
+**What the AI did:**
+| Endpoint | Returns |
+|---|---|
+| `GET /api/dashboard/summary` | Total, open, under-review and awaiting-documents counts. A count for every status, including zeros, in workflow order. Outstanding exposure, converted to EUR, with the per-currency breakdown |
+| `GET /api/dashboard/exposure` | Per market: open claims, total estimated, total paid and outstanding, plus outstanding converted to EUR, highest first |
+| `GET /api/dashboard/attention` | Open claims needing action, each with every reason that applies, longest wait first |
+
+- `Services/ExposureService.cs`: the exposure rule is the pure function `Outstanding(estimated, paid, status)`. The aggregates run in SQL (`GROUP BY` and `SUM` with a `CASE`), so the API never loads every claim into memory.
+- `Services/DashboardOptions.cs`, with the `Dashboard` section in `appsettings.json`: the attention thresholds are configuration, not code. Awaiting documents > 7 days, still Submitted after 2 days, outstanding ≥ 25,000, and at most 10 rows.
+- `Data/Dtos/DashboardDtos.cs`: the response records.
+- `.http` samples for the three endpoints.
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| Initially: **never sum across currencies**, report per currency only | Adding GBP to EUR directly gives a meaningless number. *Changed at developer review, see below* |
+| Overpaid claims (Paid > Estimate) count as 0, not negative | Matches the agreed `max(…, 0)` rule, so one overpayment can't hide another claim's exposure |
+| Attention thresholds in config | The business can tune them without a release |
+| A claim appears once in the attention list, with all its reasons | Avoids duplicate rows, and the adjuster sees the full picture |
+| "Days waiting" counted from `UpdatedAt` | It is set on every status change, so it equals the time in the current status. *Reviewed by the developer, see below* |
+| Sorting of the small grouped results done in memory | EF Core can't translate `OrderBy` after a projection into a constructor-based record. There are only a handful of rows, one per market or currency |
+
+**Developer review (overrides):**
+
+1. **Currency conversion: the developer asked for exchange-rate conversion if it was simple, or a single common currency otherwise.** The AI's first version reported exposure per currency only, and had listed "no FX conversion" as a known gap. The AI judged fixed configured rates to be simple, and implemented them:
+   - `Services/CurrencyConverter.cs` plus a `Currency` section in `appsettings.json`: `ReportingCurrency: "EUR"`, with `Rates: { "GBP": 1.17 }` (1 GBP = 1.17 EUR; fixed and indicative). EUR was chosen as the reporting currency because 5 of the 6 markets use it.
+   - SQL still groups sums by currency. Each currency total is converted and then added, so no raw GBP + EUR addition ever happens.
+   - Summary: `OutstandingExposure` is now a single EUR total, and `OutstandingByCurrency` keeps the original GBP and EUR figures, so the conversion is transparent.
+   - Exposure by market: adds `OutstandingReporting`, and markets are ranked by the converted amount, so a GBP market and a EUR market compare fairly.
+   - Attention: the high-value threshold (25,000) is now measured in EUR. SQL uses a safe pre-filter (the lowest local amount that could reach 25,000 EUR in any currency), and the exact converted check runs in memory.
+   - A missing rate gives a clear error ("No exchange rate configured for 'X'…"). A rate of zero or below fails at startup.
+   - Remaining gap: no live or historical FX rates. Only `CurrencyConverter` would change to add a rate provider.
+
+2. **"Days waiting": the developer asked whether it was redundant, and to remove it if so.** The AI checked and found it **not redundant**:
+   - it is the sort key for the attention list,
+   - it is the only age figure on high-value rows, whose reasons text has no day count,
+   - it costs nothing, because it comes from `UpdatedAt` with no extra query.
+
+   It was kept, and renamed from `DaysSinceLastUpdate` to **`DaysInStatus`**, which says what it measures. This holds because only a status change updates a claim row. Documents and communications (step 7) go in their own tables and must not touch `Claims.UpdatedAt`.
+
+**Expected results with the seed data** (for the developer to check when running against the DB):
+- Outstanding exposure: **EUR 92,425** in total, made up of **GBP 22,500** (= EUR 26,325, from CLM-0001 and CLM-0002) and **EUR 66,100**. Closed CLM-0006 and Rejected CLM-0007 are excluded.
+- Market ranking by converted outstanding: Spain 43,500 → United Kingdom 26,325 → France 7,000 → Netherlands 6,400 → Germany 4,800 → Ireland 4,400 (all EUR).
+- Needs attention, unchanged: CLM-0003 (awaiting documents 12 days), CLM-0010 (awaiting documents 8 days), CLM-0009 (not picked up for 3 days), CLM-0008 (high value, 42,000 EUR). CLM-0002 (GBP 18,000 = EUR 21,060) stays below the threshold.
+
+**Verification:** `dotnet build` passed with 0 warnings and 0 errors after the changes. The endpoints have not been called yet.

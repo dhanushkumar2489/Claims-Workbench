@@ -75,3 +75,15 @@ PATCH {{host}}/api/claims/9999/status
 Content-Type: application/json
 
 { "newStatus": "UnderReview", "version": 1 }
+
+### Dashboard: KPI cards (counts by status, outstanding exposure per currency)
+GET {{host}}/api/dashboard/summary
+Accept: application/json
+
+### Dashboard: outstanding exposure by market (open claims only)
+GET {{host}}/api/dashboard/exposure
+Accept: application/json
+
+### Dashboard: claims needing attention, with reasons
+GET {{host}}/api/dashboard/attention
+Accept: application/json

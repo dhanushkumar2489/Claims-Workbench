@@ -12,6 +12,10 @@ builder.Services.AddControllers()
 
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<ClaimService>();
+builder.Services.AddScoped<ExposureService>();
+builder.Services.AddSingleton<CurrencyConverter>();
+builder.Services.Configure<CurrencyOptions>(builder.Configuration.GetSection(CurrencyOptions.Section));
+builder.Services.Configure<DashboardOptions>(builder.Configuration.GetSection(DashboardOptions.Section));
 
 var connectionString = builder.Configuration.GetConnectionString("ClaimsWorkbench")
     ?? throw new InvalidOperationException("Connection string 'ClaimsWorkbench' is missing from appsettings.json.");
