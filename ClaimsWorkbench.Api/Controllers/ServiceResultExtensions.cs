@@ -31,6 +31,9 @@ public static class ServiceResultExtensions
         // StaleVersion means "reload"; InvalidTransition means "pick another status".
         problem.Extensions["code"] = result.Error.ToString();
 
+        // Same traceId as the exception handler and framework errors, so every error shape matches.
+        problem.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? controller.HttpContext.TraceIdentifier;
+
         return new ObjectResult(problem) { StatusCode = status, ContentTypes = { "application/problem+json" } };
     }
 }

@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Text.Json.Serialization;
 using ClaimsWorkbench.Api.Data;
+using ClaimsWorkbench.Api.Middleware;
 using ClaimsWorkbench.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +11,20 @@ var builder = WebApplication.CreateBuilder(args);
 // Enums go over the wire as names ("UnderReview"), not numbers, matching the DB and the Angular models.
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Error handling: every error response is ProblemDetails (application/problem+json) with a traceId.
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
+    ctx.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier));
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// CORS: only the Angular dev server (or whatever Cors:AllowedOrigins lists) may call the API from a browser.
+const string FrontendCors = "Frontend";
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddPolicy(FrontendCors, p => p
+    .WithOrigins(allowedOrigins)
+    .WithMethods("GET", "POST", "PATCH")
+    .AllowAnyHeader()
+    .WithExposedHeaders("Content-Disposition")));   // lets Angular read the download file name
 
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<ClaimService>();
@@ -40,7 +56,11 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
 }
 
-// ---- HTTP pipeline ------------------------------------------------------------
+// ---- HTTP pipeline (order matters) ----------------------------------------------
+app.UseExceptionHandler();   // 1. catch anything thrown below -> GlobalExceptionHandler -> ProblemDetails
+app.UseStatusCodePages();    // 2. bodiless 4xx/5xx (e.g. unknown route 404, 405) -> ProblemDetails too
+app.UseCors(FrontendCors);   // 3. CORS headers, including on error responses
+
 app.MapControllers();
 
 app.Run();

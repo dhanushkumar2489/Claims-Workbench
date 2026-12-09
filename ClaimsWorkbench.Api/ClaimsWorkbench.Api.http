@@ -148,3 +148,16 @@ Content-Type: application/json
 ### Partner repairers: all, or for one market
 GET {{host}}/api/claims/repairers?market=Germany
 Accept: application/json
+
+### Errors: unknown route -> 404 ProblemDetails (from UseStatusCodePages)
+GET {{host}}/api/does-not-exist
+Accept: application/json
+
+### Errors: wrong method -> 405 ProblemDetails
+DELETE {{host}}/api/claims/1
+
+### Errors: malformed JSON body -> 400 ProblemDetails
+PATCH {{host}}/api/claims/1/status
+Content-Type: application/json
+
+{ "newStatus": "UnderReview", "version": 

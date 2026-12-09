@@ -308,4 +308,43 @@ The developer reviewed and accepted both changes, then committed the step.
 
 **Verification:** `dotnet build` passed with 0 warnings and 0 errors. The endpoints have not been called yet.
 
-**Developer review:** Reviewed and accepted by the developer. That includes keeping the claim's `UpdatedAt` and `Version` untouched by documents and messages, logging messages instead of sending them, the extra Inbound direction, and leaving malware scanning as a known gap.
+**Developer review:** Reviewed and accepted by the developer. That includes keeping the claim's `UpdatedAt` and `Version` untouched by documents and messages, logging messages instead of sending them, the extra Inbound direction, and leaving malware scanning as a known gap. The developer then committed the step.
+
+---
+
+## Step 8: Error-handling middleware and CORS
+
+**Prompt:** Add global error handling that always returns ProblemDetails, and CORS for the Angular app. No Swagger.
+
+**Developer's direction:** Every error must come back as ProblemDetails. CORS must allow the Angular dev server on `:4200`. Swagger stays out, because of the Swashbuckle `TypeLoadException` the developer hit before. The `.http` file is the hands-on API reference.
+
+**What the AI did:**
+- `Middleware/GlobalExceptionHandler.cs`: an `IExceptionHandler`, registered with `AddExceptionHandler` and `UseExceptionHandler` (the built-in .NET exception middleware, so no hand-rolled try/catch middleware). It maps:
+
+  | Exception | Response |
+  |---|---|
+  | `DbUpdateConcurrencyException` | 409, `code: StaleVersion`. A backstop, in case a write path forgets to catch it |
+  | `SqlException` | 503, `code: DatabaseUnavailable`, with the hint "run `database\setup-db.cmd`" |
+  | `BadHttpRequestException` | Its own status, for example 400 for a malformed body or 413 for one that is too large |
+  | `OperationCanceledException` (client disconnected) | Logged at Information, with no body |
+  | Anything else | 500, `code: ServerError`. The exception message is shown in Development only, and production gets a generic message |
+
+- `AddProblemDetails` with `CustomizeProblemDetails` adds a **`traceId`** to every ProblemDetails. The same `traceId` is added in `ServiceResultExtensions`, so the 404 and 409 responses from services match the exception and framework errors.
+- `UseStatusCodePages()`: bodiless errors such as an unknown route (404) or the wrong method (405) also return ProblemDetails.
+- CORS policy `Frontend`: origins come from `Cors:AllowedOrigins` in `appsettings.json` (`http://localhost:4200`), with only `GET`, `POST` and `PATCH` allowed. It **exposes `Content-Disposition`**, so Angular can read the download file name.
+- Pipeline order is documented in `Program.cs`: exception handler, then status code pages, then CORS, then controllers.
+- `.http` samples: unknown route, wrong method, malformed JSON.
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| Built-in `IExceptionHandler` instead of a custom middleware class | The current .NET pattern. It integrates with `IProblemDetailsService`, and there's less code to get wrong |
+| Expected failures stay as `ServiceResult` values, and the handler only deals with real faults | Clear separation. The handler logs at Error only for real 5xx faults, so the logs stay useful |
+| `traceId` on every error | A user can quote it, and support can find the exact log entry |
+| No exception details outside Development | Avoids leaking internals in production |
+| CORS origins in config and methods whitelisted, with no `AllowAnyOrigin` | Least privilege. Adding a deployed front-end URL is a config change |
+| Swagger not added; `.http` file instead | Developer decision. It avoids the Swashbuckle and .NET version conflict entirely, and the file works in VS Code and Visual Studio |
+
+**Verification:** `dotnet build` passed with 0 warnings and 0 errors. The API was not run in this step.
+
+**Developer review:** _(pending)_
