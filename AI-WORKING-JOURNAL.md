@@ -10,7 +10,7 @@ Each entry records the prompt or intent, what the AI suggested, what the develop
 
 ## Planning: architecture and plan review
 
-**Prompt:** Produce an implementation plan for the Claims Workbench from the requirement and design doc.
+**Prompt:** Produce an implementation plan for the Claims Workbench from the requirement.
 
 **AI suggested:** Angular + ASP.NET Core modular monolith, SQL Server with EF Core migrations and auto-seed on startup, xUnit tests, Swagger, and the dribbble-style UI from the design mockups. It also suggested separate small controllers for dashboard, documents and communications.
 
@@ -51,9 +51,50 @@ Claims-Workbench/
 ├── ClaimsWorkbench.Api/
 ├── claims-workbench-ui/
 ├── database/
-├── docs/
 ├── ClaimsWorkbench.slnx
 ├── global.json
 ├── README.md
 └── AI-WORKING-JOURNAL.md
 ```
+
+---
+
+## Step 2: Database scripts (create, tables, seed)
+
+**Prompt:** Write the DB scripts that must be run before the first start of the application. Do not create the database.
+
+**Developer's direction:** The schema is owned by hand-written SQL scripts that the developer runs manually. The application must never create or migrate the database (no EF migrations, no `EnsureCreated`, no auto-seed).
+
+**What the AI did:**
+- `01_create_database.sql`: creates `ClaimsWorkbench` only if it doesn't exist.
+- `02_create_tables.sql`: six tables (`Claimants`, `Policies`, `Claims`, `ClaimEvents`, `ClaimDocuments`, `Communications`) with FKs, unique keys, indexes and CHECK constraints. Re-running it drops and recreates the tables, so it doubles as a local reset. The header warns about this.
+- `03_seed_data.sql`: 12 claims, 2 in each of 6 markets (UK, Ireland, Germany, France, Spain, Netherlands), covering all 7 statuses. It also loads the status history and 5 communications. It runs in one transaction with `XACT_ABORT`, and it can be re-run because it deletes existing data first.
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| Status, type and liability stored as readable strings with CHECK constraints, not int codes | The data reads clearly in SQL, and the DB itself rejects invalid values |
+| `Claims.Version INT` as the concurrency token, incremented by the API | Easy to send from Angular and easy to read. `rowversion` was the alternative, but it is opaque binary |
+| Seed dates relative to `SYSUTCDATETIME()` | Age-based rules such as "awaiting documents > 7 days" give results whenever the data is seeded |
+| Every seeded history follows the agreed transition map, and `Version = 1 + number of status changes` | The seed data looks as if it had gone through the real workflow, so the Timeline tab is consistent |
+| Explicit IDs via `IDENTITY_INSERT` | IDs are predictable, and it avoids the `DBCC CHECKIDENT RESEED 0` gotcha where a never-used table starts at 0 |
+| No `ClaimDocuments` seeded | Their files wouldn't exist in `uploads/`, so downloads would fail |
+| Money in the policy currency (GBP or EUR), no conversion | Kept simple. Listed in README "Known gaps" |
+
+**Verification:** All three scripts passed a `SET PARSEONLY ON` syntax check against LocalDB. For scripts 02 and 03 the check ran on temporary copies without the `USE` line, because the database doesn't exist yet. Nothing was executed, and the check confirmed the `ClaimsWorkbench` database was not created.
+
+**Developer review: how should the reviewer set up the DB?** The developer asked whether there was a better approach than asking the reviewer to run three SQL scripts by hand, and asked the AI to lay out the alternatives. The AI compared seven:
+
+| Option | Outcome |
+|---|---|
+| App runs the scripts on startup if the DB is missing | Not chosen: the app would then create the database |
+| DbUp (versioned embedded scripts) | Not chosen: extra package, and the scripts would need to be one-shot |
+| **One-command setup script calling `sqlcmd`** | **Chosen by the developer** |
+| EF Core migrations + `Migrate()` | Not chosen: schema defined twice |
+| `EnsureCreated()` + seed in C# | Not chosen: ignores the scripts, no upgrade path |
+| Docker SQL Server | Not chosen: reviewer would need Docker |
+| SQLite | Not chosen: changes the agreed database |
+
+The AI recommended combining the startup option with the setup script. **The developer chose the setup script only**, which keeps the rule that the application never creates or changes the schema while still reducing the reviewer's work to one command.
+
+**Result:** `database/setup-db.cmd` starts LocalDB and runs `01` to `03` in order. It stops at the first error (`sqlcmd -b`), takes an optional server name for non-LocalDB instances, and checks up front that `sqlcmd` is installed. The README "First-time setup" section now points to it, and running the scripts manually in SSMS or Azure Data Studio is given as the fallback.
