@@ -127,5 +127,3 @@ All endpoints return JSON. Enums are sent as names (`"UnderReview"`), and dates 
 | 409 | The claim changed since the client loaded it | `StaleVersion` |
 | 503 | The database can't be reached | `DatabaseUnavailable` |
 | 500 | An unexpected error. Details are shown only in Development | `ServerError` |
-
----
