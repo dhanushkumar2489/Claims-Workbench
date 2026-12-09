@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<ClaimService>();
 
 var connectionString = builder.Configuration.GetConnectionString("ClaimsWorkbench")

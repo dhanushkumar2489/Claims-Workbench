@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClaimsWorkbench.Api.Services;
 
-/// <summary>Read side of claims: search and list, detail, lookups. Business rules for writes come in later steps.</summary>
-public class ClaimService(ClaimsDbContext db)
+/// <summary>Claims: search and list, detail, lookups, and the status workflow.</summary>
+public class ClaimService(ClaimsDbContext db, CurrentUser currentUser)
 {
     public const int MaxPageSize = 100;
 
@@ -85,6 +85,86 @@ public class ClaimService(ClaimsDbContext db)
                         e.Id, e.EventType, e.FromStatus, e.ToStatus, e.Comment, e.PerformedBy, e.OccurredAt))
                     .ToList()))
             .SingleOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Moves a claim to a new status and writes the matching timeline event.
+    ///
+    /// The checks run in this order:
+    ///   1. Claim exists                        -> otherwise 404
+    ///   2. Client's Version matches            -> otherwise 409 StaleVersion (its view of the status may be wrong)
+    ///   3. Transition allowed by the rules     -> otherwise 409 InvalidTransition
+    ///   4. Comment present when required       -> otherwise 400
+    ///
+    /// Atomicity: the claim UPDATE and the event INSERT are saved in one SaveChangesAsync call, and EF Core
+    /// wraps that in a single database transaction. Either both are written or neither is, so the audit trail
+    /// can never miss a status change.
+    ///
+    /// Concurrency: the UPDATE runs as "WHERE Id = @id AND Version = @clientVersion". If another user saved
+    /// between our read and our write, 0 rows change, EF throws DbUpdateConcurrencyException, and we return
+    /// 409 StaleVersion. Nothing is written.
+    /// </summary>
+    public async Task<ServiceResult<ClaimDetailDto>> ChangeStatusAsync(int id, ChangeStatusRequest request, CancellationToken ct)
+    {
+        var newStatus = request.NewStatus!.Value;   // [Required] is validated by [ApiController] before we get here
+        var clientVersion = request.Version!.Value;
+        var comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+
+        var claim = await db.Claims.SingleOrDefaultAsync(c => c.Id == id, ct);
+        if (claim is null)
+            return ServiceResult<ClaimDetailDto>.Fail(ServiceError.NotFound, $"Claim {id} was not found.");
+
+        if (claim.Version != clientVersion)
+            return ServiceResult<ClaimDetailDto>.Fail(ServiceError.StaleVersion,
+                $"Claim {claim.ClaimNumber} was updated by someone else (your version {clientVersion}, current version {claim.Version}). Reload and try again.");
+
+        var oldStatus = claim.Status;
+        if (!ClaimStatusRules.CanTransition(oldStatus, newStatus))
+        {
+            var allowed = ClaimStatusRules.AllowedNext(oldStatus);
+            var allowedText = allowed.Count == 0 ? "none - this status is final" : string.Join(", ", allowed);
+            return ServiceResult<ClaimDetailDto>.Fail(ServiceError.InvalidTransition,
+                $"Cannot change status from {oldStatus} to {newStatus}. Allowed: {allowedText}.");
+        }
+
+        if (ClaimStatusRules.RequiresComment(newStatus) && comment is null)
+            return ServiceResult<ClaimDetailDto>.Fail(ServiceError.Validation,
+                $"A comment is required when changing status to {newStatus}.");
+
+        var now = DateTime.UtcNow;
+
+        // Use the client's version as the concurrency check, so the WHERE clause guards against a
+        // change made between this read and the save, not just one made before the request.
+        db.Entry(claim).Property(c => c.Version).OriginalValue = clientVersion;
+
+        claim.Status = newStatus;
+        claim.UpdatedAt = now;
+        claim.Version = clientVersion + 1;
+
+        db.ClaimEvents.Add(new ClaimEvent
+        {
+            ClaimId = claim.Id,
+            EventType = ClaimEventType.StatusChanged,
+            FromStatus = oldStatus,
+            ToStatus = newStatus,
+            Comment = comment,
+            PerformedBy = currentUser.Name,
+            OccurredAt = now
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);   // one transaction: UPDATE Claims + INSERT ClaimEvents
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ServiceResult<ClaimDetailDto>.Fail(ServiceError.StaleVersion,
+                $"Claim {claim.ClaimNumber} was updated by someone else while you were saving. Reload and try again.");
+        }
+
+        // Return the fresh state (new status, version and timeline), so the UI can render it directly.
+        var updated = await GetByIdAsync(id, ct);
+        return ServiceResult<ClaimDetailDto>.Ok(updated!);
     }
 
     /// <summary>Distinct markets, for the claims list filter dropdown.</summary>

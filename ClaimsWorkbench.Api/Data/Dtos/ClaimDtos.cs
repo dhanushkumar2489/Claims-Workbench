@@ -74,4 +74,8 @@ public record ClaimDetailDto(
     ClaimantDto Claimant,
     PolicyDto Policy,
     LiabilityDto Liability,
-    IReadOnlyList<ClaimEventDto> Events);
+    IReadOnlyList<ClaimEventDto> Events)
+{
+    /// <summary>Valid next statuses, from ClaimStatusRules. The UI uses these for the "Change status" dropdown.</summary>
+    public IReadOnlyList<ClaimStatus> AllowedNextStatuses => Services.ClaimStatusRules.AllowedNext(Status);
+}

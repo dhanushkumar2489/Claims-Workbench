@@ -26,6 +26,15 @@ public class ClaimsController(ClaimService claims) : ControllerBase
         return claim is null ? NotFound() : Ok(claim);
     }
 
+    /// <summary>
+    /// Change a claim's status. Body: { "newStatus": "Approved", "comment": "...", "version": 2 }.
+    /// 200 returns the updated claim. 400 means validation failed. 404 means the claim doesn't exist.
+    /// 409 means the transition isn't allowed (code InvalidTransition) or the version is stale (code StaleVersion).
+    /// </summary>
+    [HttpPatch("{id:int}/status")]
+    public async Task<ActionResult<ClaimDetailDto>> ChangeStatus(int id, [FromBody] ChangeStatusRequest request, CancellationToken ct)
+        => this.ToActionResult(await claims.ChangeStatusAsync(id, request, ct));
+
     /// <summary>Distinct markets, for the list filter dropdown.</summary>
     [HttpGet("markets")]
     public async Task<ActionResult<IReadOnlyList<string>>> GetMarkets(CancellationToken ct)

@@ -162,4 +162,46 @@ The AI recommended combining the startup option with the setup script. **The dev
 
 **Verification:** `dotnet build` passed with 0 warnings and 0 errors. The endpoints have not been called yet. The `.http` file is ready for that once the database is set up.
 
-**Developer review:** Reviewed and accepted by the developer, including the extra `GET /api/claims/markets` endpoint and the alphabetical status sort.
+**Developer review:** Reviewed and accepted by the developer, including the extra `GET /api/claims/markets` endpoint and the alphabetical status sort, then committed.
+
+---
+
+## Step 5: Status workflow, transactions and concurrency
+
+**Prompt:** Implement status changes with the agreed transition rules, an audit event written atomically with each change, and protection against stale updates.
+
+**Developer's direction:** One transition map is the single source of truth, and the UI only offers the moves it allows. The status update and its audit event must never be written separately. Invalid transitions and stale versions return 409, and a missing claim returns 404. The endpoint sits under the existing `api/claims` prefix.
+
+**What the AI did:**
+- `Services/ClaimStatusRules.cs`: a static transition map, with `AllowedNext`, `CanTransition`, `RequiresComment` (Rejected needs a reason, and AwaitingDocuments needs the list of documents requested) and `IsTerminal`.
+- `PATCH /api/claims/{id}/status` with body `{ newStatus, comment, version }`. It returns the updated claim, with the new version and timeline, so the UI can render it directly.
+- `ClaimDetailDto.AllowedNextStatuses`, computed from the rules, so the Angular dropdown never has its own copy of the workflow.
+- `Services/ServiceResult.cs`: expected outcomes (`NotFound`, `Validation`, `InvalidTransition`, `StaleVersion`) are returned as values. `Controllers/ServiceResultExtensions.cs` maps them to ProblemDetails with a `code` field.
+- `Services/CurrentUser.cs`: the acting user's name comes from `Workbench:CurrentUser` in `appsettings.json` ("Demo Adjuster"), because there is no authentication. With real auth, only this class would change.
+- `.http` samples for each outcome: success, stale, invalid transition, missing comment, missing fields, missing claim.
+
+**How the failure cases are handled:**
+| Case | Result |
+|---|---|
+| Claim doesn't exist | 404 |
+| `newStatus` or `version` missing, or the comment is over 1000 characters | 400. `[ApiController]` model validation returns ProblemDetails |
+| Changing to Rejected or AwaitingDocuments without a comment | 400 |
+| Client's `version` ≠ current version | 409, `code: StaleVersion`. Checked **before** the transition rule, because a stale client may be looking at the wrong status |
+| Transition not in the map, including from Closed or Rejected | 409, `code: InvalidTransition`. The message lists the allowed moves |
+| Another user saves between our read and our write | The UPDATE runs `WHERE Version = @clientVersion`, so 0 rows change. EF throws `DbUpdateConcurrencyException`, which is returned as 409 StaleVersion, and nothing is written |
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| The claim UPDATE and event INSERT go in **one `SaveChangesAsync`**, not an explicit `BeginTransaction` | EF Core already wraps a single SaveChanges in one DB transaction, and an explicit one would add code without adding safety. An explicit transaction is still the tool if a later step needs several SaveChanges calls to be atomic |
+| Set the concurrency token's `OriginalValue` to the **client's** version | The DB guard then protects against changes made both before the request and during it |
+| `code` extension on 409 responses | Both 409s share a status code, but the UI must react differently: "reload" versus "choose another status" |
+| Result values for expected outcomes, exceptions only for real faults | Clear control flow. Step 8 middleware handles unexpected exceptions |
+| PATCH (not PUT or POST) | It is a partial update of one field |
+
+**Verification:** `dotnet build` passed with 0 warnings and 0 errors. The endpoint has not been called yet. The `.http` file covers every case, using the seeded claims' versions.
+
+**Developer review:**
+- The developer asked the AI to explain the "comment required when rejecting" rule, because the AI had added it without it being in the plan. The AI explained the audit reason: a rejection is final, and the timeline should record why. **The developer accepted the rule and extended it:** moving a claim to **AwaitingDocuments** now also requires a comment, so the claimant knows which documents are needed. The change was one line in `ClaimStatusRules.CommentRequired`, plus two `.http` samples.
+- The developer accepted relying on one atomic `SaveChangesAsync` instead of an explicit transaction.
+- The rest of the step was accepted as built.
