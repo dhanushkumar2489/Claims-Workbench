@@ -1,0 +1,152 @@
+<a routerLink="/claims" class="small text-decoration-none">‹ Back to claims</a>
+
+@if (loading() && !claim()) {
+  <div class="text-center py-5"><div class="spinner-border" role="status"><span class="visually-hidden">Loading…</span></div></div>
+}
+
+@if (loadError(); as err) {
+  <div class="mt-3"><app-error-alert [error]="err" (retry)="load()" /></div>
+}
+
+@if (claim(); as c) {
+  <!-- Header -->
+  <div class="d-flex flex-wrap align-items-center gap-3 mt-2 mb-3">
+    <h1 class="h3 mb-0">{{ c.claimNumber }}</h1>
+    <app-status-badge [status]="c.status" />
+    <span class="text-muted small">{{ c.claimType }} · {{ c.policy.market }} · v{{ c.version }}</span>
+  </div>
+
+  <!-- Workflow stepper -->
+  <ol class="stepper mb-4" [class.rejected]="c.status === 'Rejected'">
+    @for (s of steps; track s; let i = $index) {
+      <li [class.done]="i < stepIndex()" [class.current]="i === stepIndex()">
+        <span class="dot">{{ i + 1 }}</span>
+        <span class="lbl">
+          @if (i === stepIndex() && (c.status === 'AwaitingDocuments' || c.status === 'Rejected')) {
+            {{ statusLabel(c.status) }}
+          } @else {
+            {{ statusLabel(s) }}
+          }
+        </span>
+      </li>
+    }
+  </ol>
+
+  <!-- Change status -->
+  <div class="card mb-4">
+    <div class="card-body">
+      @if (c.allowedNextStatuses.length === 0) {
+        <span class="text-muted">This claim is {{ statusLabel(c.status) | lowercase }}. No further status changes are possible.</span>
+      } @else {
+        <form class="row g-2 align-items-end" (ngSubmit)="changeStatus()">
+          <div class="col-md-3">
+            <label class="form-label small mb-1" for="newStatus">Change status</label>
+            <select id="newStatus" name="newStatus" class="form-select" [(ngModel)]="newStatus" [disabled]="saving()">
+              <option value="">Select…</option>
+              @for (s of c.allowedNextStatuses; track s) { <option [value]="s">{{ statusLabel(s) }}</option> }
+            </select>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small mb-1" for="comment">
+              Comment @if (commentRequired()) { <span class="text-danger">* required</span> }
+            </label>
+            <input id="comment" name="comment" class="form-control" maxlength="1000" [(ngModel)]="comment" [disabled]="saving()"
+                   [placeholder]="newStatus === 'AwaitingDocuments' ? 'Which documents are needed?' : 'Reason for the change'" />
+          </div>
+          <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary" [disabled]="!canSave()">
+              @if (saving()) { <span class="spinner-border spinner-border-sm me-1"></span> } Save
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (saved()) { <div class="alert alert-success py-2 mt-3 mb-0">Status updated.</div> }
+
+      @if (saveError(); as err) {
+        <div class="mt-3">
+          @if (isStale(err)) {
+            <app-error-alert [error]="{ status: err.status, message: 'Claim was updated by someone else – reload', detail: err.detail, traceId: err.traceId }"
+                             retryLabel="Reload" (retry)="reloadAfterConflict()" />
+          } @else {
+            <app-error-alert [error]="err" [showRetry]="false" />
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Info cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3"><div class="card h-100"><div class="card-body">
+      <h2 class="h6 text-muted text-uppercase">Overview</h2>
+      <dl class="mb-0 small">
+        <dt>Incident</dt><dd>{{ c.incidentDate | date: 'mediumDate' }} · {{ c.incidentLocation || '—' }}</dd>
+        <dt>Reported</dt><dd>{{ c.reportedAt | date: 'medium' }}</dd>
+        <dt>Adjuster</dt><dd>{{ c.assignedAdjuster || 'Unassigned' }}</dd>
+        <dt>Description</dt><dd class="mb-0">{{ c.description }}</dd>
+      </dl>
+    </div></div></div>
+    <div class="col-md-6 col-xl-3"><div class="card h-100"><div class="card-body">
+      <h2 class="h6 text-muted text-uppercase">Claimant</h2>
+      <dl class="mb-0 small">
+        <dt>Name</dt><dd>{{ c.claimant.fullName }}</dd>
+        <dt>Email</dt><dd>{{ c.claimant.email || '—' }}</dd>
+        <dt>Phone</dt><dd>{{ c.claimant.phone || '—' }}</dd>
+        <dt>Address</dt><dd class="mb-0">{{ c.claimant.addressLine }}, {{ c.claimant.city }}, {{ c.claimant.country }}</dd>
+      </dl>
+    </div></div></div>
+    <div class="col-md-6 col-xl-3"><div class="card h-100"><div class="card-body">
+      <h2 class="h6 text-muted text-uppercase">Policy</h2>
+      <dl class="mb-0 small">
+        <dt>Number</dt><dd>{{ c.policy.policyNumber }} ({{ c.policy.productType }})</dd>
+        <dt>Cover</dt><dd>{{ c.policy.startDate | date: 'mediumDate' }} – {{ c.policy.endDate | date: 'mediumDate' }}</dd>
+        <dt>Limit / excess</dt>
+        <dd class="mb-0">{{ c.policy.coverageLimit | currency: c.policy.currency : 'symbol' : '1.0-0' }} / {{ c.policy.excess | currency: c.policy.currency : 'symbol' : '1.0-0' }}</dd>
+      </dl>
+    </div></div></div>
+    <div class="col-md-6 col-xl-3"><div class="card h-100"><div class="card-body">
+      <h2 class="h6 text-muted text-uppercase">Liability</h2>
+      <dl class="mb-0 small">
+        <dt>Decision</dt><dd>{{ c.liability.decision }}@if (c.liability.percent !== null) { ({{ c.liability.percent }}%) }</dd>
+        <dt>Estimated / paid</dt>
+        <dd>{{ c.estimatedAmount | currency: c.policy.currency : 'symbol' : '1.0-0' }} / {{ c.paidAmount | currency: c.policy.currency : 'symbol' : '1.0-0' }}</dd>
+        @if (c.liability.notes) { <dt>Notes</dt><dd class="mb-0">{{ c.liability.notes }}</dd> }
+      </dl>
+    </div></div></div>
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'timeline'" (click)="tab.set('timeline')">Timeline ({{ c.events.length }})</button></li>
+    <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'documents'" (click)="tab.set('documents')">Documents</button></li>
+    <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'communications'" (click)="tab.set('communications')">Communications</button></li>
+  </ul>
+  <div class="card border-top-0 rounded-top-0">
+    <div class="card-body">
+      @switch (tab()) {
+        @case ('timeline') {
+          <ul class="list-unstyled timeline mb-0">
+            @for (e of c.events; track e.id) {
+              <li>
+                <div class="small text-muted">{{ e.occurredAt | date: 'medium' }} · {{ e.performedBy }}</div>
+                <div>
+                  @if (e.eventType === 'StatusChanged' && e.fromStatus && e.toStatus) {
+                    <strong>{{ statusLabel(e.fromStatus) }} → {{ statusLabel(e.toStatus) }}</strong>
+                  } @else if (e.eventType === 'Created') {
+                    <strong>Claim created</strong>
+                  } @else {
+                    <strong>{{ e.eventType === 'DocumentUploaded' ? 'Document uploaded' : 'Communication logged' }}</strong>
+                  }
+                  @if (e.comment) { <span class="text-muted"> – {{ e.comment }}</span> }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+        @case ('documents') { <app-claim-documents-tab [claimId]="c.id" (saved)="onChildSaved()" /> }
+        @case ('communications') { <app-claim-communications-tab [claimId]="c.id" [market]="c.policy.market" (saved)="onChildSaved()" /> }
+      }
+    </div>
+  </div>
+}

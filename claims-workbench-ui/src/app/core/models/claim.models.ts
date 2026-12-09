@@ -29,7 +29,7 @@ export interface ClaimQuery {
   status?: ClaimStatus | '';
   type?: ClaimType | '';
   market?: string;
-  sortBy?: 'claimNumber' | 'reportedAt' | 'status' | 'claimant' | 'market' | 'estimatedAmount';
+  sortBy?: 'claimNumber' | 'reportedAt' | 'updatedAt' | 'status' | 'claimant' | 'market' | 'estimatedAmount';
   sortDir?: 'asc' | 'desc';
   page?: number;
   pageSize?: number;
@@ -56,6 +56,7 @@ export interface ClaimListItem {
   paidAmount: number;
   currency: string;
   assignedAdjuster: string | null;
+  updatedAt: string;
 }
 
 // ---- detail ----

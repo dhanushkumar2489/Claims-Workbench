@@ -46,7 +46,8 @@ public class ClaimService(ClaimsDbContext db, CurrentUser currentUser)
                 c.EstimatedAmount,
                 c.PaidAmount,
                 c.Policy.Currency,
-                c.AssignedAdjuster))
+                c.AssignedAdjuster,
+                c.UpdatedAt))
             .ToListAsync(ct);
 
         return new PagedResult<ClaimListItemDto>(items, page, pageSize, total);
@@ -182,6 +183,7 @@ public class ClaimService(ClaimsDbContext db, CurrentUser currentUser)
         IOrderedQueryable<Claim> ordered = (sortBy?.ToLowerInvariant()) switch
         {
             "claimnumber"     => asc ? q.OrderBy(c => c.ClaimNumber)            : q.OrderByDescending(c => c.ClaimNumber),
+            "updatedat"       => asc ? q.OrderBy(c => c.UpdatedAt)              : q.OrderByDescending(c => c.UpdatedAt),
             "status"          => asc ? q.OrderBy(c => c.Status)                 : q.OrderByDescending(c => c.Status),
             "claimant"        => asc ? q.OrderBy(c => c.Policy.Claimant.FullName) : q.OrderByDescending(c => c.Policy.Claimant.FullName),
             "market"          => asc ? q.OrderBy(c => c.Policy.Market)          : q.OrderByDescending(c => c.Policy.Market),

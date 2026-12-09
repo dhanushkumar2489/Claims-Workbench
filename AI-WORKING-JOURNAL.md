@@ -387,3 +387,46 @@ The developer reviewed and accepted both changes, then committed the step.
 **Verification:** `ng build` passed with no errors and no warnings. The app hasn't been run in a browser yet, because the screens are placeholders until step 10.
 
 **Developer review:** Accepted. **The developer also suggested UI style changes for step 10:** quick-filter status chips with counts above the claims table, a Last Updated column (sortable) in the claims list, coloured accents on the dashboard KPI cards with a 'Pending' label, and a workflow stepper on the claim detail header.
+
+---
+
+## Step 10: Angular screens (Dashboard, Claims list, Claim detail)
+
+**Prompt:** Build the three screens on top of the step 9 core, including the UI style changes the developer suggested.
+
+**Developer's direction:** A simple hand-built Bootstrap UI with no charts, no sidebar and no extra pages. **The developer suggested these UI style changes**, and they were implemented:
+- Quick-filter **status chips with counts** above the claims table
+- A **Last Updated** column in the claims list, sortable
+- **Coloured accents on the dashboard KPI cards**, with a **"Pending"** label for awaiting documents
+- A **workflow stepper** on the claim detail header
+
+**What the AI did:**
+| Screen | Contents |
+|---|---|
+| Dashboard | KPI cards (Total, Open, Under review, Pending, Outstanding exposure in EUR with the GBP and EUR breakdown), a "Needs attention" table with reasons and days, and exposure by market (local currency, plus EUR for non-EUR markets). Refresh button |
+| Claims list | Status chips (counts reuse `GET /api/dashboard/summary`), a debounced search (300 ms), type and market dropdowns, sortable headers (claim no., claimant, market, reported, estimated, status, last updated), a striped table with status badges, a pager, and opening a row with a click or Enter |
+| Claim detail | Header with the claim number, badge and version, then the workflow stepper. AwaitingDocuments and Rejected show at the review step, with Rejected in red. The "Change status" form offers only `allowedNextStatuses`, marks the comment as required for Rejected and AwaitingDocuments, and disables while saving. Cards for Overview, Claimant, Policy and Liability. Tabs for Timeline, Documents (upload, list, download) and Communications (sent or received, claimant or a partner repairer from the claim's market) |
+
+- Shared `<app-error-alert>` shows an `ApiError` with its trace id and an optional Retry button.
+- **Backend change:** `UpdatedAt` added to the list DTO, and an `updatedAt` sort option, for the Last Updated column.
+
+**How failures show in the UI:**
+| Case | UI behaviour |
+|---|---|
+| Loading | Spinner, and the list table dims while reloading |
+| Any API error | Red alert with the message, detail and trace id, plus Retry where it makes sense |
+| 409 StaleVersion on a status change | "Claim was updated by someone else – reload", with a **Reload** button that fetches the latest claim and clears the form |
+| 409 InvalidTransition or 400 | The server's message is shown inline, and the form keeps the user's input |
+| Upload or message saved | The tab reloads its list and the parent reloads the claim, so new timeline events appear. All state comes from the server |
+
+**Small fixes during the step:**
+- `ng build` warned that the initial bundle (543 kB) was over the default 500 kB budget. **The AI first raised the budget to 700 kB. The developer rejected that workaround** and asked for the CSS to be reduced instead, starting with removing the KPI styling. The AI measured the bundle first:
+  - Bootstrap's full CSS was 231 kB of the initial bundle.
+  - The KPI styles are in the lazy-loaded dashboard chunk, so they don't count towards the budget at all. Removing them would have changed nothing.
+- **The developer chose to import only the Bootstrap parts the app uses**: grid, tables, forms, buttons, nav and navbar, cards, pagination, badges, alerts, spinners, helpers and utilities. This is done in `styles.scss`, and Bootstrap's own Sass deprecation warnings are silenced in `angular.json`.
+  - Result: the styles went from **231 kB to 163 kB**, and the initial bundle from **543 kB to 475 kB**. The 500 kB budget is restored, and the look is unchanged.
+  - The KPI styling was kept.
+
+**Verification:** `dotnet build` and `ng build` passed, with no errors and no warnings. The screens have not been tried in a browser yet, because that needs the API running against the seeded database.
+
+**Developer review:** _(pending)_

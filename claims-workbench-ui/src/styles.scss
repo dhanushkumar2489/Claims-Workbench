@@ -1,4 +1,40 @@
-/* Bootstrap 5 is loaded as prebuilt CSS from angular.json ("styles"), so there are no Sass @import deprecation warnings. */
+/*
+ * Bootstrap 5: only the parts this app uses, which keeps the initial bundle under Angular's 500 kB budget.
+ * The order follows Bootstrap's "import only what you need" guide. To use another component
+ * (e.g. modal, dropdown), add its import below.
+ * Bootstrap 5.3's own Sass still uses @import; those deprecation warnings are silenced in angular.json.
+ */
+
+// 1. Configuration (no CSS output)
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+
+// 2. Base
+@import "bootstrap/scss/root";
+@import "bootstrap/scss/reboot";
+@import "bootstrap/scss/type";
+@import "bootstrap/scss/containers";
+@import "bootstrap/scss/grid";
+
+// 3. Components used by the screens
+@import "bootstrap/scss/tables";
+@import "bootstrap/scss/forms";
+@import "bootstrap/scss/buttons";
+@import "bootstrap/scss/nav";
+@import "bootstrap/scss/navbar";
+@import "bootstrap/scss/card";
+@import "bootstrap/scss/pagination";
+@import "bootstrap/scss/badge";
+@import "bootstrap/scss/alert";
+@import "bootstrap/scss/spinners";
+
+// 4. Helpers and utility classes (d-flex, mb-3, text-muted, ...)
+@import "bootstrap/scss/helpers";
+@import "bootstrap/scss/utilities/api";
 
 body {
   background-color: #f5f6f8;

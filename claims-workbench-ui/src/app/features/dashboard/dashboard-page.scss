@@ -1,0 +1,20 @@
+// KPI cards: a coloured left accent per metric.
+.kpi {
+  border-left: 4px solid var(--accent, var(--bs-secondary));
+}
+.kpi-total    { --accent: var(--bs-secondary); }
+.kpi-open     { --accent: var(--bs-primary); }
+.kpi-review   { --accent: var(--bs-info); }
+.kpi-pending  { --accent: var(--bs-warning); }
+.kpi-exposure { --accent: var(--bs-success); }
+
+.kpi-label {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: var(--bs-secondary-color);
+}
+.kpi-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+}

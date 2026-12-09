@@ -12,7 +12,7 @@ public class ClaimQuery
     public ClaimType? Type { get; set; }
     public string? Market { get; set; }
 
-    /// <summary>claimNumber | reportedAt | status | claimant | market | estimatedAmount. Default: reportedAt.</summary>
+    /// <summary>claimNumber | reportedAt | updatedAt | status | claimant | market | estimatedAmount. Default: reportedAt.</summary>
     public string? SortBy { get; set; }
 
     /// <summary>asc | desc. Default: desc.</summary>
@@ -40,7 +40,8 @@ public record ClaimListItemDto(
     decimal EstimatedAmount,
     decimal PaidAmount,
     string Currency,
-    string? AssignedAdjuster);
+    string? AssignedAdjuster,
+    DateTime UpdatedAt);
 
 public record ClaimantDto(
     int Id, string FullName, string? Email, string? Phone,
