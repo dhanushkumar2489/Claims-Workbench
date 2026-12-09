@@ -7,7 +7,7 @@ export type ClaimStatus =
   | 'UnderReview'
   | 'AwaitingDocuments'
   | 'Approved'
-  | 'AwaitingRepair'
+  | 'AwaitingPayment'
   | 'Closed'
   | 'Rejected';
 
@@ -18,7 +18,7 @@ export type CommunicationDirection = 'Outbound' | 'Inbound';
 export type RecipientType = 'Claimant' | 'Repairer';
 
 export const CLAIM_STATUSES: readonly ClaimStatus[] = [
-  'Submitted', 'UnderReview', 'AwaitingDocuments', 'Approved', 'AwaitingRepair', 'Closed', 'Rejected'
+  'Submitted', 'UnderReview', 'AwaitingDocuments', 'Approved', 'AwaitingPayment', 'Closed', 'Rejected'
 ];
 export const CLAIM_TYPES: readonly ClaimType[] = ['Motor', 'Property', 'Travel'];
 

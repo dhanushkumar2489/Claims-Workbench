@@ -8,8 +8,8 @@ namespace ClaimsWorkbench.Api.Services;
 ///   Submitted         -> UnderReview
 ///   UnderReview       -> AwaitingDocuments | Approved | Rejected
 ///   AwaitingDocuments -> UnderReview
-///   Approved          -> AwaitingRepair | Closed
-///   AwaitingRepair    -> Closed
+///   Approved          -> AwaitingPayment | Closed
+///   AwaitingPayment   -> Closed
 ///   Closed, Rejected  -> (terminal)
 ///
 /// The API sends AllowedNextStatuses to the UI, so the dropdown only offers valid moves.
@@ -23,8 +23,8 @@ public static class ClaimStatusRules
             [ClaimStatus.Submitted]         = [ClaimStatus.UnderReview],
             [ClaimStatus.UnderReview]       = [ClaimStatus.AwaitingDocuments, ClaimStatus.Approved, ClaimStatus.Rejected],
             [ClaimStatus.AwaitingDocuments] = [ClaimStatus.UnderReview],
-            [ClaimStatus.Approved]          = [ClaimStatus.AwaitingRepair, ClaimStatus.Closed],
-            [ClaimStatus.AwaitingRepair]    = [ClaimStatus.Closed],
+            [ClaimStatus.Approved]          = [ClaimStatus.AwaitingPayment, ClaimStatus.Closed],
+            [ClaimStatus.AwaitingPayment]   = [ClaimStatus.Closed],
             [ClaimStatus.Closed]            = [],
             [ClaimStatus.Rejected]          = [],
         };

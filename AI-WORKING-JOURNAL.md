@@ -497,3 +497,27 @@ The AI proposed implementation options, wrote the code within that direction, an
 - and a self-added rule, the required comment, that had to be explained and then justified before it was kept.
 
 **Verification honesty:** every step was checked with `dotnet build` and `ng build`, and the database scripts were syntax-checked. End-to-end behaviour against the seeded database was verified by the developer, who found the issues fixed in "Developer testing and fixes" above.
+
+---
+
+## Change: "Awaiting repair" renamed to "Awaiting payment"
+
+**Developer request:** The developer asked what "Awaiting repair" meant, then decided the status after approval should be **Awaiting payment** (approved, with settlement payment still due) rather than Awaiting repair.
+
+**What changed:**
+- The workflow is now `Approved → AwaitingPayment → Closed`, and `Approved → Closed` is still allowed for an immediate settlement.
+- The status was renamed everywhere it appears:
+  - the CHECK constraint in `02_create_tables.sql`,
+  - the seed data and its event comments, reworded for the payment stage, e.g. "Interim payment made; balance pending",
+  - the C# `ClaimStatus` enum and `ClaimStatusRules`,
+  - the TypeScript union, the labels and badges, and the claim-detail stepper.
+- The status still counts as **open**, so it still contributes to outstanding exposure.
+
+**Impact:** the existing database holds the old value, so `database\setup-db.cmd` must be re-run. That resets and re-seeds the data.
+
+**Follow-up request: flag stalled payments.** The developer added a "Needs attention" rule: flag a claim that has been **Awaiting payment for more than N days** (default **7**). It works the same way as the awaiting-documents rule:
+- a new setting, `Dashboard:AwaitingPaymentDays`, in config,
+- the SQL pre-filter in `ExposureService.GetAttentionAsync`,
+- the reason text "Awaiting payment for N days".
+
+With the seed data, CLM-2026-0005 (awaiting payment for 8 days) is now flagged, so "Needs attention" shows **5** claims. CLM-2026-0011 (6 days) is not flagged. The README configuration row and the design document were updated.

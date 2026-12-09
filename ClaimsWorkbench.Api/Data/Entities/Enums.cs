@@ -9,7 +9,7 @@ public enum ClaimStatus
     UnderReview,
     AwaitingDocuments,
     Approved,
-    AwaitingRepair,
+    AwaitingPayment,
     Closed,
     Rejected
 }

@@ -91,7 +91,7 @@ CREATE TABLE dbo.Claims
 
     CONSTRAINT CK_Claims_ClaimType CHECK (ClaimType IN (N'Motor', N'Property', N'Travel')),
     CONSTRAINT CK_Claims_Status    CHECK (Status IN (N'Submitted', N'UnderReview', N'AwaitingDocuments',
-                                                     N'Approved', N'AwaitingRepair', N'Closed', N'Rejected')),
+                                                     N'Approved', N'AwaitingPayment', N'Closed', N'Rejected')),
     CONSTRAINT CK_Claims_Liability CHECK (LiabilityDecision IN (N'Pending', N'Accepted', N'Partial', N'Denied')),
     CONSTRAINT CK_Claims_LiabilityPercent CHECK (LiabilityPercent IS NULL OR LiabilityPercent BETWEEN 0 AND 100),
     CONSTRAINT CK_Claims_Amounts   CHECK (EstimatedAmount >= 0 AND PaidAmount >= 0),

@@ -11,10 +11,13 @@ public class DashboardOptions
     /// <summary>Flag claims that have been AwaitingDocuments for longer than this many days.</summary>
     public int AwaitingDocumentsDays { get; set; } = 7;
 
+    /// <summary>Flag claims that have been AwaitingPayment (approved, payment not yet completed) for longer than this many days.</summary>
+    public int AwaitingPaymentDays { get; set; } = 7;
+
     /// <summary>Flag claims still Submitted (nobody has picked them up) after this many days.</summary>
     public int SubmittedDays { get; set; } = 2;
 
-    /// <summary>Flag open claims whose outstanding amount is at least this much, in the claim's own currency.</summary>
+    /// <summary>Flag open claims whose outstanding amount is at least this much, in the reporting currency (Currency:ReportingCurrency).</summary>
     public decimal HighValueOutstanding { get; set; } = 25000m;
 
     /// <summary>Maximum number of rows to return.</summary>

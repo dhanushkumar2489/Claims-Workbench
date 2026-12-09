@@ -15,8 +15,8 @@
         Submitted -> UnderReview
         UnderReview -> AwaitingDocuments | Approved | Rejected
         AwaitingDocuments -> UnderReview
-        Approved -> AwaitingRepair | Closed
-        AwaitingRepair -> Closed
+        Approved -> AwaitingPayment | Closed
+        AwaitingPayment -> Closed
       Claims.Version = 1 + number of status changes, as it would be if the changes had gone through the API.
     - No ClaimDocuments rows are seeded, because their files would not exist in uploads/.
 */
@@ -97,7 +97,7 @@ INSERT INTO @Claims VALUES
  ( 4, N'CLM-2026-0004',  4, N'Travel',   N'Approved',
       N'Flight cancelled; non-refundable hotel and replacement flight costs.', N'Lisbon Airport',
       10, 3,  1200.00,    0.00, N'Sean Kelly', N'Accepted', 100,  N'Covered under trip cancellation section.',     3, 3),
- ( 5, N'CLM-2026-0005',  5, N'Motor',    N'AwaitingRepair',
+ ( 5, N'CLM-2026-0005',  5, N'Motor',    N'AwaitingPayment',
       N'Collision with a deer; front bumper, bonnet and headlight damaged.', N'B55, near Cologne',
       25, 1,  6800.00, 2000.00, N'Jonas Weber', N'Accepted', 100, N'Wildlife collision, no third party.',         8, 4),
  ( 6, N'CLM-2026-0006',  6, N'Property', N'Closed',
@@ -115,7 +115,7 @@ INSERT INTO @Claims VALUES
  (10, N'CLM-2026-0010', 11, N'Travel',   N'AwaitingDocuments',
       N'Lost luggage on return flight; clothing and electronics.', N'Schiphol Airport',
        9, 1,   800.00,    0.00, N'Pieter Bakker', N'Pending', NULL, N'Need airline property irregularity report.',  8, 3),
- (11, N'CLM-2026-0011',  8, N'Property', N'AwaitingRepair',
+ (11, N'CLM-2026-0011',  8, N'Property', N'AwaitingPayment',
       N'Fallen tree damaged garden wall and conservatory.', N'3 Avenue Victor Hugo, Bordeaux',
       20, 2, 12000.00, 5000.00, N'Claire Moreau', N'Partial', 70, N'Tree on neighbour''s land; 30% recovery pursued.', 6, 4),
  (12, N'CLM-2026-0012', 12, N'Motor',    N'Approved',
@@ -156,17 +156,17 @@ FROM (VALUES
  ( 4, N'Created',       NULL,                 N'Submitted',         N'Claim reported via app.',               N'System',       10),
  ( 4, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Sean Kelly',    7),
  ( 4, N'StatusChanged', N'UnderReview',       N'Approved',          N'Receipts verified.',                    N'Sean Kelly',    3),
- -- 5: -> UnderReview -> Approved -> AwaitingRepair
+ -- 5: -> UnderReview -> Approved -> AwaitingPayment
  ( 5, N'Created',       NULL,                 N'Submitted',         N'Claim reported by phone.',              N'System',       25),
  ( 5, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Jonas Weber',  23),
  ( 5, N'StatusChanged', N'UnderReview',       N'Approved',          N'Engineer report agrees with estimate.', N'Jonas Weber',  15),
- ( 5, N'StatusChanged', N'Approved',          N'AwaitingRepair',    N'Booked with partner repairer; interim payment made.', N'Jonas Weber', 8),
- -- 6: -> UnderReview -> Approved -> AwaitingRepair -> Closed
+ ( 5, N'StatusChanged', N'Approved',          N'AwaitingPayment',    N'Interim payment made; balance due after repair.', N'Jonas Weber', 8),
+ -- 6: -> UnderReview -> Approved -> AwaitingPayment -> Closed
  ( 6, N'Created',       NULL,                 N'Submitted',         N'Claim reported via web form.',          N'System',       60),
  ( 6, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Jonas Weber',  58),
  ( 6, N'StatusChanged', N'UnderReview',       N'Approved',          N'Storm event verified.',                 N'Jonas Weber',  50),
- ( 6, N'StatusChanged', N'Approved',          N'AwaitingRepair',    N'Roofer appointed.',                     N'Jonas Weber',  45),
- ( 6, N'StatusChanged', N'AwaitingRepair',    N'Closed',            N'Repairs complete; final payment made.', N'Jonas Weber',  20),
+ ( 6, N'StatusChanged', N'Approved',          N'AwaitingPayment',    N'Settlement agreed; payment scheduled.', N'Jonas Weber',  45),
+ ( 6, N'StatusChanged', N'AwaitingPayment',    N'Closed',            N'Final payment made.', N'Jonas Weber',  20),
  -- 7: -> UnderReview -> Rejected
  ( 7, N'Created',       NULL,                 N'Submitted',         N'Claim reported via app.',               N'System',       30),
  ( 7, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Claire Moreau',28),
@@ -182,11 +182,11 @@ FROM (VALUES
  (10, N'Created',       NULL,                 N'Submitted',         N'Claim reported via app.',               N'System',        9),
  (10, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Pieter Bakker', 8),
  (10, N'StatusChanged', N'UnderReview',       N'AwaitingDocuments', N'Requested airline PIR and receipts.',   N'Pieter Bakker', 8),
- -- 11: -> UnderReview -> Approved -> AwaitingRepair
+ -- 11: -> UnderReview -> Approved -> AwaitingPayment
  (11, N'Created',       NULL,                 N'Submitted',         N'Claim reported by phone.',              N'System',       20),
  (11, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Claire Moreau',18),
  (11, N'StatusChanged', N'UnderReview',       N'Approved',          N'Liability split agreed at 70%.',        N'Claire Moreau',10),
- (11, N'StatusChanged', N'Approved',          N'AwaitingRepair',    N'Contractor booked; interim payment made.', N'Claire Moreau', 6),
+ (11, N'StatusChanged', N'Approved',          N'AwaitingPayment',    N'Interim payment made; balance pending.', N'Claire Moreau', 6),
  -- 12: -> UnderReview -> Approved
  (12, N'Created',       NULL,                 N'Submitted',         N'Claim reported via app.',               N'System',        8),
  (12, N'StatusChanged', N'Submitted',         N'UnderReview',       N'Assigned for review.',                  N'Pieter Bakker', 6),

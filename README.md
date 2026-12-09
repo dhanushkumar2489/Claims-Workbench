@@ -81,7 +81,7 @@ Open http://localhost:4200.
 |---|---|
 | `ConnectionStrings:ClaimsWorkbench` | Database connection (LocalDB by default) |
 | `Workbench:CurrentUser` | Name recorded on timeline events, documents and messages ("Demo Adjuster"). There is no login |
-| `Dashboard` | "Needs attention" thresholds: awaiting documents > 7 days, Submitted > 2 days, outstanding ≥ 25,000 EUR, and the maximum number of rows |
+| `Dashboard` | "Needs attention" thresholds: awaiting documents > 7 days, awaiting payment > 7 days, Submitted > 2 days, outstanding ≥ 25,000 EUR, and the maximum number of rows |
 | `Currency` | Reporting currency (EUR) and fixed conversion rates (`GBP: 1.17`) for dashboard totals |
 | `Documents` | Upload folder, size limit (10 MB) and allowed file types |
 | `Cors:AllowedOrigins` | Browser origins allowed to call the API (`http://localhost:4200`) |

@@ -14,7 +14,7 @@ import { ClaimCommunicationsTab } from './claim-communications-tab';
 type Tab = 'timeline' | 'documents' | 'communications';
 
 /** The main path through the workflow, shown as a stepper. Side statuses are mapped onto it in stepIndex(). */
-const STEPS: ClaimStatus[] = ['Submitted', 'UnderReview', 'Approved', 'AwaitingRepair', 'Closed'];
+const STEPS: ClaimStatus[] = ['Submitted', 'UnderReview', 'Approved', 'AwaitingPayment', 'Closed'];
 
 /**
  * Claim detail: header with a workflow stepper, a status change form, info cards, and three tabs.

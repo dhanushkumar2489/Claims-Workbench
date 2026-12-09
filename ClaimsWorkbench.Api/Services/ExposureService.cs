@@ -107,6 +107,7 @@ public class ExposureService(ClaimsDbContext db, IOptions<DashboardOptions> opti
     /// <summary>
     /// Open claims that need action. A claim appears once, with every reason that applies:
     ///   - AwaitingDocuments for more than AwaitingDocumentsDays
+    ///   - AwaitingPayment for more than AwaitingPaymentDays
     ///   - still Submitted (not picked up) after SubmittedDays
     ///   - outstanding amount at least HighValueOutstanding, measured in the reporting currency
     /// "Days in status" are counted from UpdatedAt. Only a status change updates a claim row
@@ -117,6 +118,7 @@ public class ExposureService(ClaimsDbContext db, IOptions<DashboardOptions> opti
     {
         var now = DateTime.UtcNow;
         var docsCutoff = now.AddDays(-_opt.AwaitingDocumentsDays);
+        var paymentCutoff = now.AddDays(-_opt.AwaitingPaymentDays);
         var submittedCutoff = now.AddDays(-_opt.SubmittedDays);
         var highValue = _opt.HighValueOutstanding;
 
@@ -129,6 +131,7 @@ public class ExposureService(ClaimsDbContext db, IOptions<DashboardOptions> opti
         var candidates = await OpenClaims()
             .Where(c =>
                 (c.Status == ClaimStatus.AwaitingDocuments && c.UpdatedAt < docsCutoff) ||
+                (c.Status == ClaimStatus.AwaitingPayment && c.UpdatedAt < paymentCutoff) ||
                 (c.Status == ClaimStatus.Submitted && c.UpdatedAt < submittedCutoff) ||
                 (c.EstimatedAmount - c.PaidAmount >= localPreFilter))
             .Select(c => new
@@ -148,6 +151,8 @@ public class ExposureService(ClaimsDbContext db, IOptions<DashboardOptions> opti
                 var reasons = new List<string>();
                 if (c.Status == ClaimStatus.AwaitingDocuments && c.UpdatedAt < docsCutoff)
                     reasons.Add($"Awaiting documents for {days} days");
+                if (c.Status == ClaimStatus.AwaitingPayment && c.UpdatedAt < paymentCutoff)
+                    reasons.Add($"Awaiting payment for {days} days");
                 if (c.Status == ClaimStatus.Submitted && c.UpdatedAt < submittedCutoff)
                     reasons.Add($"Not picked up for {days} days");
                 if (converted.Amount >= highValue)

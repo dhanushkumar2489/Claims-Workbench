@@ -8,7 +8,7 @@ const LABELS: Record<ClaimStatus, string> = {
   UnderReview: 'Under review',
   AwaitingDocuments: 'Awaiting documents',
   Approved: 'Approved',
-  AwaitingRepair: 'Awaiting repair',
+  AwaitingPayment: 'Awaiting payment',
   Closed: 'Closed',
   Rejected: 'Rejected'
 };
@@ -19,7 +19,7 @@ const BADGES: Record<ClaimStatus, string> = {
   UnderReview: 'text-bg-primary',
   AwaitingDocuments: 'text-bg-warning',
   Approved: 'text-bg-info',
-  AwaitingRepair: 'text-bg-info',
+  AwaitingPayment: 'text-bg-info',
   Closed: 'text-bg-success',
   Rejected: 'text-bg-danger'
 };
