@@ -347,4 +347,43 @@ The developer reviewed and accepted both changes, then committed the step.
 
 **Verification:** `dotnet build` passed with 0 warnings and 0 errors. The API was not run in this step.
 
-**Developer review:** _(pending)_
+**Developer review:** Accepted by the developer and committed.
+
+---
+
+## Step 9: Angular core (models, API services, error interceptor, routes)
+
+**Prompt:** Set up the Angular foundation for the screens: typed models, API clients, central error handling and routing.
+
+**Developer's direction:** Keep it simple: services plus component state, and no NgRx. The UI must not hold its own copy of the business rules. The API client layout mirrors the two backend controllers.
+
+**What the AI did:**
+| File | Purpose |
+|---|---|
+| `src/environments/environment.ts` | `apiBaseUrl: http://localhost:5005/api` |
+| `core/models/claim.models.ts`, `dashboard.models.ts` | TypeScript mirrors of every API DTO. Enums are string unions, because the API sends names |
+| `core/models/api-error.ts` | `ApiError`, the one error shape components handle, plus `isStaleVersion()` |
+| `core/http/error.interceptor.ts` | Turns every failed call into an `ApiError`: ProblemDetails (title, detail, `code`, `traceId`, field errors), status 0 ("Cannot reach the Claims API", with a hint), or anything else |
+| `core/api/claims-api.service.ts` | One method per `api/claims` endpoint: search, detail, status change, markets, repairers, documents (upload via `FormData`, download as a Blob using the `Content-Disposition` file name), communications |
+| `core/api/dashboard-api.service.ts` | The three `api/dashboard` endpoints |
+| `core/status-display.ts`, `shared/status-badge.ts` | Status labels and Bootstrap badge colours, as a reusable `<app-status-badge>` |
+| `app.routes.ts` | `/dashboard`, `/claims`, `/claims/:id`, all lazy-loaded. `''` and unknown paths redirect to the dashboard |
+| `app.config.ts` | `provideHttpClient(withInterceptors([errorInterceptor]))`, plus `withComponentInputBinding()`, so `:id` arrives as a component input |
+| `app.html` / `app.ts` | Navbar with Dashboard and Claims links (`routerLinkActive`) |
+| `features/...` | Placeholder page components for step 10 |
+
+**Design choices the AI proposed:**
+| Choice | Reason |
+|---|---|
+| The interceptor **normalises errors but doesn't display them** | Each screen decides how to show an error. A stale-version 409 needs a "reload" prompt, not a generic toast |
+| `allowedNextStatuses` comes from the API, with no transition map in Angular | One source of truth (`ClaimStatusRules`) |
+| `COMMENT_REQUIRED` is mirrored in the UI for display only | It is used just to mark the comment box as required. The server still enforces the rule |
+| Two API services, matching the two controllers | Easy to trace from a screen to its endpoint |
+| Lazy-loaded routes, standalone components, signal inputs | Current Angular defaults, with a small initial bundle |
+| Empty query values left out of requests | The API then applies its own defaults (sort, page size) |
+
+**Change to step 1:** Bootstrap was imported through Sass (`@import "bootstrap/scss/bootstrap"`), which gives a Sass deprecation warning on every build. The AI switched it to the prebuilt `bootstrap.min.css` in `angular.json` "styles". The look is the same, the build has no warnings, and it compiles faster.
+
+**Verification:** `ng build` passed with no errors and no warnings. The app hasn't been run in a browser yet, because the screens are placeholders until step 10.
+
+**Developer review:** Accepted. **The developer also suggested UI style changes for step 10:** quick-filter status chips with counts above the claims table, a Last Updated column (sortable) in the claims list, coloured accents on the dashboard KPI cards with a 'Pending' label, and a workflow stepper on the claim detail header.
