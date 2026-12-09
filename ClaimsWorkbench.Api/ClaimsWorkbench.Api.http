@@ -1,0 +1,3 @@
+@ClaimsWorkbench.Api_HostAddress = http://localhost:5005
+
+# Sample requests are added as endpoints are built.
